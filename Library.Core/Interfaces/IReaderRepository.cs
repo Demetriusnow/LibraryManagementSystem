@@ -11,6 +11,10 @@ public interface IReaderRepository
         int readerId,
         CancellationToken cancellationToken = default);
 
+    Task<Reader?> GetByEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(
         Reader reader,
         CancellationToken cancellationToken = default);
@@ -19,7 +23,7 @@ public interface IReaderRepository
         Reader reader,
         CancellationToken cancellationToken = default);
 
-    Task DeleteAsync(
+    Task<bool> DeleteAsync(
         int readerId,
         CancellationToken cancellationToken = default);
 }

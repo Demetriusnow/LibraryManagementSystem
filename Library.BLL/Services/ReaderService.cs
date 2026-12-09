@@ -27,6 +27,11 @@ public class ReaderService : IReaderService
     {
         ValidateReaderDetails(fullName, email);
 
+        if (await _readerRepository.GetByEmailAsync(email.Trim()) is not null)
+        {
+            throw new InvalidOperationException("Reader with this email already exists.");
+        }
+
         var reader = new Reader
         {
             FullName = fullName.Trim(),
@@ -37,14 +42,20 @@ public class ReaderService : IReaderService
         return reader;
     }
 
-    public async Task<Reader> UpdateReaderAsync(int readerId, string fullName, string email)
+    public async Task<Reader?> UpdateReaderAsync(int readerId, string fullName, string email)
     {
         ValidateReaderDetails(fullName, email);
 
         var reader = await _readerRepository.GetByIdAsync(readerId);
         if (reader is null)
         {
-            throw new InvalidOperationException($"Reader with ID {readerId} was not found.");
+            return null;
+        }
+
+        var existingEmail = await _readerRepository.GetByEmailAsync(email.Trim());
+        if (existingEmail is not null && existingEmail.Id != readerId)
+        {
+            throw new InvalidOperationException("Reader with this email already exists.");
         }
 
         reader.FullName = fullName.Trim();
@@ -54,7 +65,7 @@ public class ReaderService : IReaderService
         return reader;
     }
 
-    public Task DeleteReaderAsync(int readerId)
+    public Task<bool> DeleteReaderAsync(int readerId)
     {
         return _readerRepository.DeleteAsync(readerId);
     }

@@ -10,7 +10,7 @@ public interface IReaderService
 
     Task<Reader> AddReaderAsync(string fullName, string email);
 
-    Task<Reader> UpdateReaderAsync(int readerId, string fullName, string email);
+    Task<Reader?> UpdateReaderAsync(int readerId, string fullName, string email);
 
-    Task DeleteReaderAsync(int readerId);
+    Task<bool> DeleteReaderAsync(int readerId);
 }

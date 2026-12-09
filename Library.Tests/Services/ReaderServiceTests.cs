@@ -59,6 +59,23 @@ public class ReaderServiceTests
             Times.Never);
     }
 
+    [Fact]
+    public async Task AddReaderAsync_WhenEmailAlreadyExists_ShouldThrowInvalidOperationException()
+    {
+        var repository = new Mock<IReaderRepository>();
+        repository.Setup(item => item.GetByEmailAsync("alex@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Reader { Id = 1, FullName = "Existing Reader", Email = "alex@example.com" });
+        var service = new ReaderService(repository.Object);
+
+        Func<Task> act = () => service.AddReaderAsync("Alex Reader", "alex@example.com");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*email already exists*");
+        repository.Verify(
+            item => item.AddAsync(It.IsAny<Reader>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     [Theory]
     [InlineData("", "alex@example.com")]
     [InlineData("Alex Reader", "")]
@@ -80,15 +97,39 @@ public class ReaderServiceTests
         var repository = new Mock<IReaderRepository>();
         repository.Setup(item => item.GetByIdAsync(4, It.IsAny<CancellationToken>()))
             .ReturnsAsync(existing);
+        repository.Setup(item => item.GetByEmailAsync("new@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Reader?)null);
         repository.Setup(item => item.UpdateAsync(It.IsAny<Reader>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         var service = new ReaderService(repository.Object);
 
         var result = await service.UpdateReaderAsync(4, "New Name", "new@example.com");
 
-        result.FullName.Should().Be("New Name");
+        result.Should().NotBeNull();
+        result!.FullName.Should().Be("New Name");
         result.Email.Should().Be("new@example.com");
         repository.Verify(item => item.UpdateAsync(existing, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateReaderAsync_WhenEmailBelongsToAnotherReader_ShouldThrowInvalidOperationException()
+    {
+        var reader = new Reader { Id = 4, FullName = "Reader", Email = "old@example.com" };
+        var duplicate = new Reader { Id = 8, FullName = "Another Reader", Email = "new@example.com" };
+        var repository = new Mock<IReaderRepository>();
+        repository.Setup(item => item.GetByIdAsync(4, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(reader);
+        repository.Setup(item => item.GetByEmailAsync("new@example.com", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(duplicate);
+        var service = new ReaderService(repository.Object);
+
+        Func<Task> act = () => service.UpdateReaderAsync(4, "Reader", "new@example.com");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*email already exists*");
+        repository.Verify(
+            item => item.UpdateAsync(It.IsAny<Reader>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -96,11 +137,12 @@ public class ReaderServiceTests
     {
         var repository = new Mock<IReaderRepository>();
         repository.Setup(item => item.DeleteAsync(5, It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(true);
         var service = new ReaderService(repository.Object);
 
-        await service.DeleteReaderAsync(5);
+        var result = await service.DeleteReaderAsync(5);
 
+        result.Should().BeTrue();
         repository.Verify(item => item.DeleteAsync(5, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

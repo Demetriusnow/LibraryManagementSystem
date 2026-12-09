@@ -32,6 +32,17 @@ public class EfReaderRepository : IReaderRepository
             .FirstOrDefaultAsync(reader => reader.Id == readerId, cancellationToken);
     }
 
+    public Task<Reader?> GetByEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = email.Trim().ToLower();
+
+        return _dbContext.Readers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(reader => reader.Email.ToLower() == normalized, cancellationToken);
+    }
+
     public async Task AddAsync(
         Reader reader,
         CancellationToken cancellationToken = default)
@@ -44,21 +55,11 @@ public class EfReaderRepository : IReaderRepository
         Reader reader,
         CancellationToken cancellationToken = default)
     {
-        var existing = await _dbContext.Readers
-            .FirstOrDefaultAsync(item => item.Id == reader.Id, cancellationToken);
-
-        if (existing is null)
-        {
-            throw new InvalidOperationException(
-                $"Reader with ID {reader.Id} was not found.");
-        }
-
-        existing.FullName = reader.FullName;
-        existing.Email = reader.Email;
+        _dbContext.Readers.Update(reader);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task DeleteAsync(
+    public async Task<bool> DeleteAsync(
         int readerId,
         CancellationToken cancellationToken = default)
     {
@@ -67,11 +68,11 @@ public class EfReaderRepository : IReaderRepository
 
         if (existing is null)
         {
-            throw new InvalidOperationException(
-                $"Reader with ID {readerId} was not found.");
+            return false;
         }
 
         _dbContext.Readers.Remove(existing);
         await _dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }

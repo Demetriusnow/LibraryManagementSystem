@@ -70,23 +70,55 @@ public class ReadersControllerTests
     public async Task UpdateReader_WhenReaderDoesNotExist_ShouldReturnNotFound()
     {
         var service = new Mock<IReaderService>();
-        service.Setup(item => item.GetReaderByIdAsync(9)).ReturnsAsync((Reader?)null);
+        service.Setup(item => item.UpdateReaderAsync(9, "Alex Reader", "alex@example.com"))
+            .ReturnsAsync((Reader?)null);
         var controller = new ReadersController(service.Object);
 
         var result = await controller.UpdateReader(9, new ReaderRequest("Alex Reader", "alex@example.com"));
 
         Assert.IsType<NotFoundObjectResult>(result);
+        service.Verify(item => item.GetReaderByIdAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task UpdateReader_WhenReaderExists_ShouldReturnOkWithoutPreflightLookup()
+    {
+        var reader = new Reader { Id = 9, FullName = "Alex Reader", Email = "alex@example.com" };
+        var service = new Mock<IReaderService>();
+        service.Setup(item => item.UpdateReaderAsync(9, "Alex Reader", "alex@example.com"))
+            .ReturnsAsync(reader);
+        var controller = new ReadersController(service.Object);
+
+        var result = await controller.UpdateReader(9, new ReaderRequest("Alex Reader", "alex@example.com"));
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        Assert.Same(reader, okResult.Value);
+        service.Verify(item => item.GetReaderByIdAsync(It.IsAny<int>()), Times.Never);
     }
 
     [Fact]
     public async Task DeleteReader_WhenReaderDoesNotExist_ShouldReturnNotFound()
     {
         var service = new Mock<IReaderService>();
-        service.Setup(item => item.GetReaderByIdAsync(9)).ReturnsAsync((Reader?)null);
+        service.Setup(item => item.DeleteReaderAsync(9)).ReturnsAsync(false);
         var controller = new ReadersController(service.Object);
 
         var result = await controller.DeleteReader(9);
 
         Assert.IsType<NotFoundObjectResult>(result);
+        service.Verify(item => item.GetReaderByIdAsync(It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteReader_WhenReaderExists_ShouldReturnNoContentWithoutPreflightLookup()
+    {
+        var service = new Mock<IReaderService>();
+        service.Setup(item => item.DeleteReaderAsync(9)).ReturnsAsync(true);
+        var controller = new ReadersController(service.Object);
+
+        var result = await controller.DeleteReader(9);
+
+        Assert.IsType<NoContentResult>(result);
+        service.Verify(item => item.GetReaderByIdAsync(It.IsAny<int>()), Times.Never);
     }
 }

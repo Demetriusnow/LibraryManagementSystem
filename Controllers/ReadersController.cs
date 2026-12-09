@@ -48,32 +48,26 @@ public class ReadersController : ApiControllerBase
     }
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> UpdateReader(int id, [FromBody] ReaderRequest request)
+    public Task<IActionResult> UpdateReader(int id, [FromBody] ReaderRequest request)
     {
-        if (await _readerService.GetReaderByIdAsync(id) is null)
-        {
-            return NotFound(new { error = "Reader was not found." });
-        }
-
-        return await ExecuteActionAsync(async () =>
+        return ExecuteActionAsync(async () =>
         {
             var updatedReader = await _readerService.UpdateReaderAsync(id, request.FullName, request.Email);
-            return Ok(updatedReader);
+            return updatedReader is null
+                ? NotFound(new { error = "Reader was not found." })
+                : Ok(updatedReader);
         });
     }
 
     [HttpDelete("{id:int}")]
-    public async Task<IActionResult> DeleteReader(int id)
+    public Task<IActionResult> DeleteReader(int id)
     {
-        if (await _readerService.GetReaderByIdAsync(id) is null)
+        return ExecuteActionAsync(async () =>
         {
-            return NotFound(new { error = "Reader was not found." });
-        }
-
-        return await ExecuteActionAsync(async () =>
-        {
-            await _readerService.DeleteReaderAsync(id);
-            return NoContent();
+            var deleted = await _readerService.DeleteReaderAsync(id);
+            return deleted
+                ? NoContent()
+                : NotFound(new { error = "Reader was not found." });
         });
     }
 }
