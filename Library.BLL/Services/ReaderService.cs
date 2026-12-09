@@ -1,4 +1,5 @@
 using Library.Core.Entities;
+using System.Net.Mail;
 using Library.Core.Interfaces;
 
 namespace Library.BLL.Services;
@@ -68,6 +69,11 @@ public class ReaderService : IReaderService
         if (string.IsNullOrWhiteSpace(email))
         {
             throw new ArgumentException("Reader email is required.", nameof(email));
+        }
+
+        if (!MailAddress.TryCreate(email.Trim(), out _))
+        {
+            throw new ArgumentException("Reader email must be a valid email address.", nameof(email));
         }
     }
 }

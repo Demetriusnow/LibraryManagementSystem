@@ -44,6 +44,21 @@ public class ReaderServiceTests
         });
     }
 
+    [Fact]
+    public async Task AddReaderAsync_WhenEmailIsInvalid_ShouldThrowArgumentException()
+    {
+        var repository = new Mock<IReaderRepository>();
+        var service = new ReaderService(repository.Object);
+
+        Func<Task> act = () => service.AddReaderAsync("Alex Reader", "invalid-email");
+
+        await act.Should().ThrowAsync<ArgumentException>()
+            .WithMessage("*valid email address*");
+        repository.Verify(
+            item => item.AddAsync(It.IsAny<Reader>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     [Theory]
     [InlineData("", "alex@example.com")]
     [InlineData("Alex Reader", "")]
