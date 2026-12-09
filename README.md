@@ -18,6 +18,8 @@ LibraryManagementSystem/
 ├── Dockerfile                  # Багатоетапна збірка Web API контейнера
 ├── docker-compose.yaml         # Оркестрація Web API, PostgreSQL та PgAdmin
 ├── .env                        # Параметри підключення до БД та облікові дані для сервісів
+├── .mcp.json                   # Конфігурація MCP-серверів для Visual Studio (Atlassian Jira, GitHub)
+├── .github/                    # Інструкції Copilot та GitHub Actions (CI, GHCR CD, Jira Sync)
 ├── Program.cs                  # Налаштування DI-контейнера, EF Core PostgreSQL, міграцій і Swagger
 └── README.md                   # Документація проєкту
 ```
@@ -108,3 +110,13 @@ dotnet test
 ```bash
 dotnet run
 ```
+
+---
+
+## 🤖 Автоматизація розробки, MCP та GitHub Actions (ЛР №4)
+
+- **MCP для Visual Studio ([.mcp.json](.mcp.json))**: підключення **Atlassian Jira MCP** (`https://mcp.atlassian.com/v2/mcp`) та **GitHub MCP** (`https://api.githubcopilot.com/mcp/`) для роботи **GitHub Copilot Agent**
+- **Інструкції агента ([.github/copilot-instructions.md](.github/copilot-instructions.md))**: стандарти Clean Architecture, TDD, EF Core PostgreSQL, формат гілок/комітів і чеклист AI Code Review
+- **CI на Pull Request ([.github/workflows/ci.yml](.github/workflows/ci.yml))**: автоматична збірка `.NET 8`, прогін `dotnet test` та перевірка збірки Docker image при відкритті або оновленні PR у `main`
+- **Публікація в GHCR ([.github/workflows/cd-ghcr.yml](.github/workflows/cd-ghcr.yml))**: автоматична збірка й публікація Docker image у **GitHub Container Registry** після злиття змін у `main`
+- **Синхронізація з Jira ([.github/workflows/jira-update.yml](.github/workflows/jira-update.yml))**: автоматичне додавання коментаря з посиланням на PR і GHCR та переведення задачі (`EP-XX`) у статус `Done` після злиття PR у `main` (вимагає секретів репозиторію `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`)

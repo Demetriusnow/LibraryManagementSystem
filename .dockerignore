@@ -3,7 +3,9 @@
 **/.env
 **/.env.*
 **/.git
+**/.github
 **/.gitignore
+**/.mcp.json
 **/.project
 **/.settings
 **/.toolstarget

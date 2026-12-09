@@ -1,0 +1,185 @@
+name: Jira - Comment & Transition on Merge
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - closed
+
+permissions:
+  contents: read
+
+jobs:
+  update-jira:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Add comment and move Jira issue to Done
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          REPO_FULL_NAME: ${{ github.repository }}
+        run: |
+          node << 'EOF'
+          async function main() {
+            const candidates = [
+              process.env.PR_TITLE || '',
+              process.env.PR_HEAD_REF || '',
+              process.env.PR_BODY || ''
+            ];
+
+            let issueKey = null;
+            for (const text of candidates) {
+              const match = text.match(/\b([A-Z][A-Z0-9]+-\d+)\b/);
+              if (match) {
+                issueKey = match[1];
+                break;
+              }
+            }
+
+            if (!issueKey) {
+              console.log('No Jira issue key found in PR title, branch name, or description. Skipping Jira update.');
+              return;
+            }
+
+            const rawBaseUrl = (process.env.JIRA_BASE_URL || '').trim();
+            const email = (process.env.JIRA_EMAIL || '').trim();
+            const token = (process.env.JIRA_API_TOKEN || '').trim();
+
+            if (!rawBaseUrl || !email || !token) {
+              console.log('::warning::Missing Jira secrets (JIRA_BASE_URL, JIRA_EMAIL, JIRA_API_TOKEN). Skipping Jira update.');
+              return;
+            }
+
+            const baseUrl = rawBaseUrl.replace(/\/+$/, '');
+            const authHeader = 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64');
+            const headers = {
+              'Authorization': authHeader,
+              'Accept': 'application/json',
+              'Content-Type': 'application/json'
+            };
+
+            const prNumber = process.env.PR_NUMBER || '';
+            const prTitle = process.env.PR_TITLE || '';
+            const prUrl = process.env.PR_URL || '';
+            const shortSha = (process.env.MERGE_SHA || '').slice(0, 7);
+            const repoFullName = process.env.REPO_FULL_NAME || '';
+            const ghcrUrl = `https://github.com/${repoFullName}/pkgs/container/librarymanagementsystem`;
+
+            const commentPayload = {
+              body: {
+                type: 'doc',
+                version: 1,
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      { type: 'text', text: `Pull Request #${prNumber} (${prTitle}) has been merged into main` },
+                      ...(shortSha ? [{ type: 'text', text: ` (commit ${shortSha})` }] : []),
+                      { type: 'text', text: '. ' },
+                      {
+                        type: 'text',
+                        text: prUrl,
+                        marks: [{ type: 'link', attrs: { href: prUrl } }]
+                      }
+                    ]
+                  },
+                  {
+                    type: 'paragraph',
+                    content: [
+                      { type: 'text', text: 'GHCR Docker package: ' },
+                      {
+                        type: 'text',
+                        text: ghcrUrl,
+                        marks: [{ type: 'link', attrs: { href: ghcrUrl } }]
+                      }
+                    ]
+                  }
+                ]
+              }
+            };
+
+            const commentRes = await fetch(`${baseUrl}/rest/api/3/issue/${issueKey}/comment`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(commentPayload)
+            });
+
+            if (!commentRes.ok) {
+              const errText = await commentRes.text();
+              throw new Error(`Failed to add comment to ${issueKey}: ${commentRes.status} ${errText}`);
+            }
+
+            console.log(`Added comment to Jira issue ${issueKey}.`);
+
+            const issueRes = await fetch(`${baseUrl}/rest/api/3/issue/${issueKey}?fields=status`, { headers });
+            if (!issueRes.ok) {
+              const errText = await issueRes.text();
+              throw new Error(`Failed to fetch status for ${issueKey}: ${issueRes.status} ${errText}`);
+            }
+
+            const issueData = await issueRes.json();
+            let currentStatus = (issueData.fields?.status?.name || '').toLowerCase();
+            const stages = ['open', 'in progress', 'code review', 'verification', 'done'];
+
+            for (let step = 0; step < 5; step++) {
+              if (currentStatus === 'done') {
+                console.log(`Jira issue ${issueKey} is now Done.`);
+                return;
+              }
+
+              const transRes = await fetch(`${baseUrl}/rest/api/3/issue/${issueKey}/transitions`, { headers });
+              if (!transRes.ok) {
+                const errText = await transRes.text();
+                throw new Error(`Failed to fetch transitions for ${issueKey}: ${transRes.status} ${errText}`);
+              }
+
+              const transData = await transRes.json();
+              const transitions = transData.transitions || [];
+
+              const getTarget = (t) => (t.to?.name || t.name || '').toLowerCase();
+              let chosen = transitions.find((t) => getTarget(t) === 'done');
+
+              if (!chosen) {
+                const currentIdx = stages.indexOf(currentStatus);
+                for (let idx = stages.length - 1; idx > currentIdx; idx--) {
+                  chosen = transitions.find((t) => getTarget(t) === stages[idx]);
+                  if (chosen) break;
+                }
+              }
+
+              if (!chosen) {
+                console.log(`No forward workflow transition available from "${currentStatus}" for ${issueKey}.`);
+                return;
+              }
+
+              const execRes = await fetch(`${baseUrl}/rest/api/3/issue/${issueKey}/transitions`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ transition: { id: chosen.id } })
+              });
+
+              if (!execRes.ok) {
+                const errText = await execRes.text();
+                throw new Error(`Failed to transition ${issueKey} via ${chosen.name}: ${execRes.status} ${errText}`);
+              }
+
+              currentStatus = getTarget(chosen);
+              console.log(`Transitioned ${issueKey} -> ${currentStatus}.`);
+            }
+          }
+
+          main().catch((err) => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF

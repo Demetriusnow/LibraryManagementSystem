@@ -1,0 +1,49 @@
+name: CI - Build, Test & Docker
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore LibraryManagementSystem.sln
+
+      - name: Build solution
+        run: dotnet build LibraryManagementSystem.sln --configuration Release --no-restore
+
+      - name: Run automated tests
+        run: dotnet test Library.Tests/Library.Tests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: library-management-system:pr-${{ github.event.pull_request.number || 'manual' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
