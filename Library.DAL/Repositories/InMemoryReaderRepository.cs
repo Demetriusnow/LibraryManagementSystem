@@ -59,4 +59,35 @@ public class InMemoryReaderRepository : IReaderRepository
 
         return Task.CompletedTask;
     }
+
+    public Task UpdateAsync(
+        Reader reader,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_readers.TryGetValue(reader.Id, out var existingReader) ||
+            !_readers.TryUpdate(reader.Id, reader, existingReader))
+        {
+            throw new InvalidOperationException(
+                $"Reader with ID {reader.Id} was not found.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(
+        int readerId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_readers.TryRemove(readerId, out _))
+        {
+            throw new InvalidOperationException(
+                $"Reader with ID {readerId} was not found.");
+        }
+
+        return Task.CompletedTask;
+    }
 }

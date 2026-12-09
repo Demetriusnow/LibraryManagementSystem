@@ -14,4 +14,12 @@ public interface IReaderRepository
     Task AddAsync(
         Reader reader,
         CancellationToken cancellationToken = default);
+
+    Task UpdateAsync(
+        Reader reader,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(
+        int readerId,
+        CancellationToken cancellationToken = default);
 }

@@ -39,4 +39,39 @@ public class EfReaderRepository : IReaderRepository
         await _dbContext.Readers.AddAsync(reader, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task UpdateAsync(
+        Reader reader,
+        CancellationToken cancellationToken = default)
+    {
+        var existing = await _dbContext.Readers
+            .FirstOrDefaultAsync(item => item.Id == reader.Id, cancellationToken);
+
+        if (existing is null)
+        {
+            throw new InvalidOperationException(
+                $"Reader with ID {reader.Id} was not found.");
+        }
+
+        existing.FullName = reader.FullName;
+        existing.Email = reader.Email;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteAsync(
+        int readerId,
+        CancellationToken cancellationToken = default)
+    {
+        var existing = await _dbContext.Readers
+            .FirstOrDefaultAsync(reader => reader.Id == readerId, cancellationToken);
+
+        if (existing is null)
+        {
+            throw new InvalidOperationException(
+                $"Reader with ID {readerId} was not found.");
+        }
+
+        _dbContext.Readers.Remove(existing);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
 }
