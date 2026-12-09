@@ -1,4 +1,15 @@
 {
+  "inputs": [
+    {
+      "id": "github_token",
+      "type": "command",
+      "command": "gh",
+      "args": [
+        "auth",
+        "token"
+      ]
+    }
+  ],
   "servers": {
     "atlassian": {
       "type": "stdio",
@@ -12,15 +23,11 @@
       ]
     },
     "github": {
-      "type": "stdio",
-      "command": "cmd",
-      "args": [
-        "/c",
-        "npx",
-        "-y",
-        "mcp-remote",
-        "https://api.githubcopilot.com/mcp/"
-      ]
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${input:github_token}"
+      }
     }
   }
 }
