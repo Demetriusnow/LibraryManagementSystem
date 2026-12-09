@@ -1,12 +1,26 @@
 {
   "servers": {
     "atlassian": {
-      "type": "http",
-      "url": "https://mcp.atlassian.com/v2/mcp"
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "mcp-remote",
+        "https://mcp.atlassian.com/v2/mcp"
+      ]
     },
     "github": {
-      "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/"
+      "type": "stdio",
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "mcp-remote",
+        "https://api.githubcopilot.com/mcp/"
+      ]
     }
   }
 }
