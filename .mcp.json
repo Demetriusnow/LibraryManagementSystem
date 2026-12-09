@@ -1,15 +1,4 @@
 {
-  "inputs": [
-    {
-      "id": "github_token",
-      "type": "command",
-      "command": "gh",
-      "args": [
-        "auth",
-        "token"
-      ]
-    }
-  ],
   "servers": {
     "atlassian": {
       "type": "stdio",
@@ -23,11 +12,12 @@
       ]
     },
     "github": {
-      "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/",
-      "headers": {
-        "Authorization": "Bearer ${input:github_token}"
-      }
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "-e",
+        "const{execFileSync,spawn}=require('child_process');const t=execFileSync('gh',['auth','token'],{encoding:'utf8'}).trim();const c=spawn('cmd.exe',['/c','npx.cmd','-y','@modelcontextprotocol/server-github'],{stdio:'inherit',env:{...process.env,GITHUB_PERSONAL_ACCESS_TOKEN:t}});c.on('exit',code=>process.exit(code??0));"
+      ]
     }
   }
 }
