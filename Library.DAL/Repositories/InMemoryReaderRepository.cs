@@ -48,6 +48,17 @@ public class InMemoryReaderRepository : IReaderRepository
         return Task.FromResult(reader);
     }
 
+    public Task<Reader?> GetByEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var normalized = email.Trim().ToLower();
+        var reader = _readers.Values.FirstOrDefault(item => item.Email.ToLower() == normalized);
+
+        return Task.FromResult(reader);
+    }
+
     public Task AddAsync(
         Reader reader,
         CancellationToken cancellationToken = default)
@@ -58,5 +69,29 @@ public class InMemoryReaderRepository : IReaderRepository
         _readers.TryAdd(reader.Id, reader);
 
         return Task.CompletedTask;
+    }
+
+    public Task UpdateAsync(
+        Reader reader,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_readers.TryGetValue(reader.Id, out var existingReader) ||
+            !_readers.TryUpdate(reader.Id, reader, existingReader))
+        {
+            throw new InvalidOperationException(
+                $"Reader with ID {reader.Id} was not found.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> DeleteAsync(
+        int readerId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_readers.TryRemove(readerId, out _));
     }
 }

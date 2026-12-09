@@ -32,11 +32,47 @@ public class EfReaderRepository : IReaderRepository
             .FirstOrDefaultAsync(reader => reader.Id == readerId, cancellationToken);
     }
 
+    public Task<Reader?> GetByEmailAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = email.Trim().ToLower();
+
+        return _dbContext.Readers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(reader => reader.Email.ToLower() == normalized, cancellationToken);
+    }
+
     public async Task AddAsync(
         Reader reader,
         CancellationToken cancellationToken = default)
     {
         await _dbContext.Readers.AddAsync(reader, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task UpdateAsync(
+        Reader reader,
+        CancellationToken cancellationToken = default)
+    {
+        _dbContext.Readers.Update(reader);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> DeleteAsync(
+        int readerId,
+        CancellationToken cancellationToken = default)
+    {
+        var existing = await _dbContext.Readers
+            .FirstOrDefaultAsync(reader => reader.Id == readerId, cancellationToken);
+
+        if (existing is null)
+        {
+            return false;
+        }
+
+        _dbContext.Readers.Remove(existing);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }
