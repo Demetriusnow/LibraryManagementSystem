@@ -88,7 +88,8 @@ public class BooksController : ApiControllerBase
     [HttpGet("popular")]
     public Task<IActionResult> GetPopularBooks([FromQuery] int count = 5)
     {
-        throw new NotImplementedException();
+        return ExecuteActionAsync(async () =>
+            Ok(await _bookService.GetPopularBooksAsync(count)));
     }
 
     [HttpGet("copies")]
