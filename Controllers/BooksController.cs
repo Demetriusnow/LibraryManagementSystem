@@ -1,3 +1,4 @@
+using Library.Core.DTOs;
 using Library.Core.Enums;
 using Library.Core.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -83,6 +84,19 @@ public class BooksController : ApiControllerBase
             await _bookService.DeleteBookAsync(id);
             return NoContent();
         });
+    }
+
+    /// <summary>Gets the most frequently borrowed books in the catalog.</summary>
+    /// <param name="count">Maximum number of books to return (1-50; default 5).</param>
+    /// <response code="200">Returns the popular books.</response>
+    /// <response code="400">The count is outside the allowed range.</response>
+    [HttpGet("popular")]
+    [ProducesResponseType(typeof(IReadOnlyCollection<PopularBookDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public Task<IActionResult> GetPopularBooks([FromQuery] int count = 5)
+    {
+        return ExecuteActionAsync(async () =>
+            Ok(await _bookService.GetPopularBooksAsync(count)));
     }
 
     [HttpGet("copies")]

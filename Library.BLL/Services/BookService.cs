@@ -10,16 +10,64 @@ public partial class BookService : IBookService
 {
     private readonly IBookRepository _bookRepository;
     private readonly IBookCopyRepository _bookCopyRepository;
+    private readonly ILoanRepository? _loanRepository;
     private readonly TimeProvider _timeProvider;
 
     public BookService(
         IBookRepository bookRepository,
         IBookCopyRepository bookCopyRepository,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ILoanRepository? loanRepository = null)
     {
         _bookRepository = bookRepository;
         _bookCopyRepository = bookCopyRepository;
+        _loanRepository = loanRepository;
         _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    /// <summary>Returns books ordered by the number of recorded loans.</summary>
+    /// <param name="count">Maximum number of books to return, from 1 to 50.</param>
+    public async Task<IReadOnlyCollection<PopularBookDto>> GetPopularBooksAsync(int count = 5)
+    {
+        if (count is < 1 or > 50)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "Count must be between 1 and 50.");
+        }
+
+        var books = await _bookRepository.GetAllAsync();
+        if (books.Count == 0)
+        {
+            return Array.Empty<PopularBookDto>();
+        }
+
+        var copies = await _bookCopyRepository.GetAllAsync();
+        var loans = await (_loanRepository ?? throw new InvalidOperationException(
+            "A loan repository is required to retrieve popular books.")).GetAllAsync();
+        if (loans.Count == 0)
+        {
+            return Array.Empty<PopularBookDto>();
+        }
+
+        var bookIdByCopyId = copies.ToDictionary(copy => copy.Id, copy => copy.BookId);
+        var loanCountsByBookId = loans
+            .Where(loan => bookIdByCopyId.ContainsKey(loan.BookCopyId))
+            .GroupBy(loan => bookIdByCopyId[loan.BookCopyId])
+            .ToDictionary(group => group.Key, group => group.Count());
+
+        return books
+            .Where(book => loanCountsByBookId.ContainsKey(book.Id))
+            .Select(book => new PopularBookDto(
+                book.Id,
+                book.Title,
+                book.ISBN,
+                book.Category,
+                book.PublishedYear,
+                book.AuthorId,
+                book.Author.Name,
+                loanCountsByBookId[book.Id]))
+            .OrderByDescending(book => book.LoanCount)
+            .Take(count)
+            .ToArray();
     }
 
     public async Task<IReadOnlyCollection<BookCatalogItemDto>> SearchBooksAsync(
