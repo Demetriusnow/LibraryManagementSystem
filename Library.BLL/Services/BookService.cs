@@ -10,16 +10,24 @@ public partial class BookService : IBookService
 {
     private readonly IBookRepository _bookRepository;
     private readonly IBookCopyRepository _bookCopyRepository;
+    private readonly ILoanRepository? _loanRepository;
     private readonly TimeProvider _timeProvider;
 
     public BookService(
         IBookRepository bookRepository,
         IBookCopyRepository bookCopyRepository,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ILoanRepository? loanRepository = null)
     {
         _bookRepository = bookRepository;
         _bookCopyRepository = bookCopyRepository;
+        _loanRepository = loanRepository;
         _timeProvider = timeProvider ?? TimeProvider.System;
+    }
+
+    public Task<IReadOnlyCollection<PopularBookDto>> GetPopularBooksAsync(int count = 5)
+    {
+        throw new NotImplementedException();
     }
 
     public async Task<IReadOnlyCollection<BookCatalogItemDto>> SearchBooksAsync(

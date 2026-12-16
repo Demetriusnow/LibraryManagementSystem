@@ -85,6 +85,12 @@ public class BooksController : ApiControllerBase
         });
     }
 
+    [HttpGet("popular")]
+    public Task<IActionResult> GetPopularBooks([FromQuery] int count = 5)
+    {
+        throw new NotImplementedException();
+    }
+
     [HttpGet("copies")]
     public async Task<IActionResult> GetBookCopies()
     {

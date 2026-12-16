@@ -12,6 +12,8 @@ public interface IBookService
         int page = 1,
         int pageSize = 10);
 
+    Task<IReadOnlyCollection<PopularBookDto>> GetPopularBooksAsync(int count = 5);
+
     Task<BookCatalogItemDto?> GetBookByIdAsync(int bookId);
 
     Task<Book> AddBookAsync(

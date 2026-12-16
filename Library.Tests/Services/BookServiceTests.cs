@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Library.BLL.Services;
+using Library.Core.DTOs;
 using Library.Core.Entities;
 using Library.Core.Enums;
 using Library.Core.Interfaces;
@@ -271,5 +272,135 @@ public class BookServiceTests
         updated.PublishedYear.Should().Be(2017);
         bookRepository.Verify(r => r.UpdateAsync(existing, It.IsAny<CancellationToken>()), Times.Once);
         bookRepository.Verify(r => r.DeleteAsync(1, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetPopularBooksAsync_WhenLoanCountsDiffer_ShouldSortDescendingAndApplyCountLimit()
+    {
+        // Arrange
+        IReadOnlyCollection<Book> books = new[]
+        {
+            new Book { Id = 1, Title = "Book One", ISBN = "ISBN-1", Category = "Fiction", AuthorId = 1, Author = new Author { Id = 1, Name = "Author One" } },
+            new Book { Id = 2, Title = "Book Two", ISBN = "ISBN-2", Category = "Fiction", AuthorId = 2, Author = new Author { Id = 2, Name = "Author Two" } },
+            new Book { Id = 3, Title = "Book Three", ISBN = "ISBN-3", Category = "Fiction", AuthorId = 3, Author = new Author { Id = 3, Name = "Author Three" } }
+        };
+        IReadOnlyCollection<BookCopy> copies = new[]
+        {
+            new BookCopy { Id = 11, BookId = 1 },
+            new BookCopy { Id = 22, BookId = 2 },
+            new BookCopy { Id = 33, BookId = 3 }
+        };
+        IReadOnlyCollection<Loan> loans = new[]
+        {
+            new Loan { BookCopyId = 11 }, new Loan { BookCopyId = 11 },
+            new Loan { BookCopyId = 22 }, new Loan { BookCopyId = 22 }, new Loan { BookCopyId = 22 },
+            new Loan { BookCopyId = 33 }
+        };
+        var service = CreatePopularBooksService(books, copies, loans);
+
+        // Act
+        var result = await service.GetPopularBooksAsync(2);
+
+        // Assert
+        result.Select(book => book.Id).Should().Equal(2, 1);
+        result.Select(book => book.LoanCount).Should().Equal(3, 2);
+    }
+
+    [Fact]
+    public async Task GetPopularBooksAsync_WhenCountIsOmitted_ShouldLimitResultsToFive()
+    {
+        // Arrange
+        IReadOnlyCollection<Book> books = Enumerable.Range(1, 6)
+            .Select(id => new Book
+            {
+                Id = id,
+                Title = $"Book {id}",
+                ISBN = $"ISBN-{id}",
+                Category = "Fiction",
+                AuthorId = id,
+                Author = new Author { Id = id, Name = $"Author {id}" }
+            })
+            .ToArray();
+        IReadOnlyCollection<BookCopy> copies = Enumerable.Range(1, 6)
+            .Select(id => new BookCopy { Id = id + 10, BookId = id })
+            .ToArray();
+        IReadOnlyCollection<Loan> loans = copies
+            .Select(copy => new Loan { BookCopyId = copy.Id })
+            .ToArray();
+        var service = CreatePopularBooksService(books, copies, loans);
+
+        // Act
+        var result = await service.GetPopularBooksAsync();
+
+        // Assert
+        result.Should().HaveCount(5);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(51)]
+    public async Task GetPopularBooksAsync_WhenCountIsOutsideAllowedRange_ShouldThrowArgumentOutOfRangeException(int count)
+    {
+        // Arrange
+        var service = CreatePopularBooksService(
+            Array.Empty<Book>(),
+            Array.Empty<BookCopy>(),
+            Array.Empty<Loan>());
+
+        // Act
+        Func<Task> act = () => service.GetPopularBooksAsync(count);
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public async Task GetPopularBooksAsync_WhenThereAreNoBooks_ShouldReturnEmptyCollection()
+    {
+        // Arrange
+        var service = CreatePopularBooksService(
+            Array.Empty<Book>(),
+            Array.Empty<BookCopy>(),
+            new[] { new Loan { BookCopyId = 1 } });
+
+        // Act
+        var result = await service.GetPopularBooksAsync();
+
+        // Assert
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetPopularBooksAsync_WhenThereAreNoLoans_ShouldReturnEmptyCollection()
+    {
+        // Arrange
+        IReadOnlyCollection<Book> books = new[]
+        {
+            new Book { Id = 1, Title = "Book One", ISBN = "ISBN-1", Category = "Fiction", AuthorId = 1, Author = new Author { Id = 1, Name = "Author One" } }
+        };
+        var service = CreatePopularBooksService(books, Array.Empty<BookCopy>(), Array.Empty<Loan>());
+
+        // Act
+        var result = await service.GetPopularBooksAsync();
+
+        // Assert
+        result.Should().BeEmpty();
+    }
+
+    private static BookService CreatePopularBooksService(
+        IReadOnlyCollection<Book> books,
+        IReadOnlyCollection<BookCopy> copies,
+        IReadOnlyCollection<Loan> loans)
+    {
+        var bookRepository = new Mock<IBookRepository>();
+        bookRepository.Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(books);
+
+        var bookCopyRepository = new Mock<IBookCopyRepository>();
+        bookCopyRepository.Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(copies);
+
+        var loanRepository = new Mock<ILoanRepository>();
+        loanRepository.Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(loans);
+
+        return new BookService(bookRepository.Object, bookCopyRepository.Object, loanRepository: loanRepository.Object);
     }
 }

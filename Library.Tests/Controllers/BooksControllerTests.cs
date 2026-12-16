@@ -123,6 +123,45 @@ public class BooksControllerTests
     }
 
     [Fact]
+    public async Task GetPopularBooks_WhenCountIsOmitted_ShouldReturnOkWithFivePopularBooks()
+    {
+        // Arrange
+        IReadOnlyCollection<PopularBookDto> popularBooks = Enumerable.Range(1, 5)
+            .Select(id => new PopularBookDto(id, $"Book {id}", $"ISBN-{id}", "Fiction", 2020, id, $"Author {id}", 6 - id))
+            .ToArray();
+        var bookService = new Mock<IBookService>();
+        bookService.Setup(service => service.GetPopularBooksAsync(5)).ReturnsAsync(popularBooks);
+        var controller = new BooksController(bookService.Object);
+
+        // Act
+        var result = await controller.GetPopularBooks();
+
+        // Assert
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        okResult.Value.Should().BeEquivalentTo(popularBooks);
+        bookService.Verify(service => service.GetPopularBooksAsync(5), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(51)]
+    public async Task GetPopularBooks_WhenCountIsOutsideAllowedRange_ShouldReturnBadRequest(int count)
+    {
+        // Arrange
+        var bookService = new Mock<IBookService>();
+        bookService
+            .Setup(service => service.GetPopularBooksAsync(count))
+            .ThrowsAsync(new ArgumentOutOfRangeException(nameof(count)));
+        var controller = new BooksController(bookService.Object);
+
+        // Act
+        var result = await controller.GetPopularBooks(count);
+
+        // Assert
+        result.Should().BeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact]
     public async Task DeleteBook_WhenBookExists_ShouldReturnNoContent()
     {
         // Arrange
