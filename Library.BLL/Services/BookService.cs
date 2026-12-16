@@ -25,6 +25,8 @@ public partial class BookService : IBookService
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
+    /// <summary>Returns books ordered by the number of recorded loans.</summary>
+    /// <param name="count">Maximum number of books to return, from 1 to 50.</param>
     public async Task<IReadOnlyCollection<PopularBookDto>> GetPopularBooksAsync(int count = 5)
     {
         if (count is < 1 or > 50)

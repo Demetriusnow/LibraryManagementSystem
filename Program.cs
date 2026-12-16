@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Serialization;
 using Library.BLL.Services;
 using Library.Core.Interfaces;
@@ -12,7 +13,16 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    var apiXmlPath = Path.Combine(
+        AppContext.BaseDirectory,
+        $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
+    var coreXmlPath = Path.Combine(AppContext.BaseDirectory, "Library.Core.xml");
+
+    options.IncludeXmlComments(apiXmlPath);
+    options.IncludeXmlComments(coreXmlPath);
+});
 
 builder.Services.AddSingleton(TimeProvider.System);
 
