@@ -99,6 +99,17 @@ public class BooksController : ApiControllerBase
             Ok(await _bookService.GetPopularBooksAsync(count)));
     }
 
+    /// <summary>Gets the number of catalog books in each category.</summary>
+    /// <returns>A list of category names and book counts, sorted by descending count.</returns>
+    /// <response code="200">Returns the category statistics, or an empty list when the catalog is empty.</response>
+    [HttpGet("stats")]
+    [ProducesResponseType(typeof(IReadOnlyCollection<BookCategoryStatDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCategoryStats()
+    {
+        var stats = await _bookService.GetCategoryStatsAsync();
+        return Ok(stats);
+    }
+
     [HttpGet("copies")]
     public async Task<IActionResult> GetBookCopies()
     {

@@ -162,6 +162,45 @@ public class BooksControllerTests
     }
 
     [Fact]
+    public async Task GetCategoryStats_ShouldReturnOkWithSortedStats()
+    {
+        // Arrange
+        IReadOnlyCollection<BookCategoryStatDto> stats = new[]
+        {
+            new BookCategoryStatDto("Science", 3),
+            new BookCategoryStatDto("Fiction", 2)
+        };
+        var bookService = new Mock<IBookService>();
+        bookService.Setup(service => service.GetCategoryStatsAsync()).ReturnsAsync(stats);
+        var controller = new BooksController(bookService.Object);
+
+        // Act
+        var result = await controller.GetCategoryStats();
+
+        // Assert
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        okResult.Value.Should().BeEquivalentTo(stats);
+        bookService.Verify(service => service.GetCategoryStatsAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetCategoryStats_WhenCatalogIsEmpty_ShouldReturnOkWithEmptyCollection()
+    {
+        // Arrange
+        var bookService = new Mock<IBookService>();
+        bookService.Setup(service => service.GetCategoryStatsAsync())
+            .ReturnsAsync(Array.Empty<BookCategoryStatDto>());
+        var controller = new BooksController(bookService.Object);
+
+        // Act
+        var result = await controller.GetCategoryStats();
+
+        // Assert
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        okResult.Value.Should().BeEquivalentTo(Array.Empty<BookCategoryStatDto>());
+    }
+
+    [Fact]
     public async Task DeleteBook_WhenBookExists_ShouldReturnNoContent()
     {
         // Arrange
