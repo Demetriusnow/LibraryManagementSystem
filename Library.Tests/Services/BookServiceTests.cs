@@ -371,6 +371,49 @@ public class BookServiceTests
     }
 
     [Fact]
+    public async Task GetCategoryStatsAsync_WhenCategoriesDiffer_ShouldReturnCountsSortedDescending()
+    {
+        // Arrange
+        IReadOnlyCollection<Book> books = new[]
+        {
+            new Book { Id = 1, Category = "Fiction" },
+            new Book { Id = 2, Category = "Fiction" },
+            new Book { Id = 3, Category = "Architecture" },
+            new Book { Id = 4, Category = "Science" },
+            new Book { Id = 5, Category = "Science" },
+            new Book { Id = 6, Category = "Science" }
+        };
+        var bookRepository = new Mock<IBookRepository>();
+        bookRepository.Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(books);
+        var bookCopyRepository = new Mock<IBookCopyRepository>();
+        var service = new BookService(bookRepository.Object, bookCopyRepository.Object);
+
+        // Act
+        var result = await service.GetCategoryStatsAsync();
+
+        // Assert
+        result.Select(stat => stat.Category).Should().Equal("Science", "Fiction", "Architecture");
+        result.Select(stat => stat.Count).Should().Equal(3, 2, 1);
+    }
+
+    [Fact]
+    public async Task GetCategoryStatsAsync_WhenCatalogIsEmpty_ShouldReturnEmptyCollection()
+    {
+        // Arrange
+        var bookRepository = new Mock<IBookRepository>();
+        bookRepository.Setup(repository => repository.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<Book>());
+        var bookCopyRepository = new Mock<IBookCopyRepository>();
+        var service = new BookService(bookRepository.Object, bookCopyRepository.Object);
+
+        // Act
+        var result = await service.GetCategoryStatsAsync();
+
+        // Assert
+        result.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task GetPopularBooksAsync_WhenThereAreNoLoans_ShouldReturnEmptyCollection()
     {
         // Arrange

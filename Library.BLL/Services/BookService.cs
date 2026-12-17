@@ -70,6 +70,20 @@ public partial class BookService : IBookService
             .ToArray();
     }
 
+    /// <summary>Returns the number of catalog books in each category.</summary>
+    public async Task<IReadOnlyCollection<BookCategoryStatDto>> GetCategoryStatsAsync()
+    {
+        var books = await _bookRepository.GetAllAsync();
+
+        return books
+            .Where(book => !string.IsNullOrWhiteSpace(book.Category))
+            .GroupBy(book => book.Category.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => new BookCategoryStatDto(group.Key, group.Count()))
+            .OrderByDescending(stat => stat.Count)
+            .ThenBy(stat => stat.Category, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     public async Task<IReadOnlyCollection<BookCatalogItemDto>> SearchBooksAsync(
         string? query = null,
         string? category = null,
